@@ -217,7 +217,7 @@ class Game {
     shoot() {
         const ball = this.world.ballBody;
         const playerPos = this.player.body.position;
-        const hoopPos = new THREE.Vector3(0, 3.05, -7);
+        const hoopPos = new THREE.Vector3(0, 3.05, 12);
         
         // Only shoot if close to ball
         const distToBall = new THREE.Vector3(ball.position.x - playerPos.x, ball.position.y - playerPos.y, ball.position.z - playerPos.z).length();
@@ -244,15 +244,26 @@ class Game {
             document.getElementById('shoot-meter').style.width = (this.shootCharge * 100) + '%';
         }
 
-        // Ball Scoring Check (Simple)
+        // Ball Scoring Check
         const ball = this.world.ballBody;
-        if (ball.position.y > 3 && ball.position.y < 3.2 && Math.abs(ball.position.x) < 0.5 && Math.abs(ball.position.z + 6.7) < 0.5) {
+        // P1 scores on AI hoop (near z = 12)
+        if (ball.position.y > 2.9 && ball.position.y < 3.2 && Math.abs(ball.position.x) < 0.5 && Math.abs(ball.position.z - 11.7) < 0.5) {
             if (ball.velocity.y < 0) {
                 this.score.p1++;
                 document.getElementById('score-p1').innerText = this.score.p1;
                 this.audio.play('score');
-                this.world.emitScoreParticles(new THREE.Vector3(0, 3.05, -6.7));
-                // Reset ball
+                this.world.emitScoreParticles(new THREE.Vector3(0, 3.05, 11.7));
+                ball.position.set(0, 5, 0);
+                ball.velocity.set(0, 0, 0);
+            }
+        }
+        // P2/AI scores on Player hoop (near z = -12)
+        if (ball.position.y > 2.9 && ball.position.y < 3.2 && Math.abs(ball.position.x) < 0.5 && Math.abs(ball.position.z + 11.7) < 0.5) {
+            if (ball.velocity.y < 0) {
+                this.score.p2++;
+                document.getElementById('score-p2').innerText = this.score.p2;
+                this.audio.play('score');
+                this.world.emitScoreParticles(new THREE.Vector3(0, 3.05, -11.7));
                 ball.position.set(0, 5, 0);
                 ball.velocity.set(0, 0, 0);
             }
