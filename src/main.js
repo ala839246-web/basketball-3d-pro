@@ -128,8 +128,16 @@ class Game {
     }
 
     initUI() {
-        document.getElementById('btn-offline').addEventListener('click', () => this.startOffline());
+        document.getElementById('btn-offline').addEventListener('click', () => {
+            if (this.audio && this.audio.ctx && this.audio.ctx.state === 'suspended') {
+                this.audio.ctx.resume();
+            }
+            this.startOffline();
+        });
         document.getElementById('btn-online').addEventListener('click', () => {
+            if (this.audio && this.audio.ctx && this.audio.ctx.state === 'suspended') {
+                this.audio.ctx.resume();
+            }
             document.getElementById('menu-overlay').classList.add('hidden');
             document.getElementById('multiplayer-overlay').classList.remove('hidden');
             this.initMultiplayer();
