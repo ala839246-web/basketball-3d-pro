@@ -37,6 +37,7 @@ export class Physics {
         });
         body.position.copy(position);
         this.world.addBody(body);
+        body.wakeUp();
         return body;
     }
 

@@ -102,6 +102,9 @@ export class World {
                     child.castShadow = true;
                     child.receiveShadow = true;
                 }
+                if (child.name === 'ring') {
+                    child.position.set(0, 3.05, 0.3);
+                }
             });
             this.scene.add(hoop1);
             this.physics.createHoopPhysics(new THREE.Vector3(0, 3.05, -11.7));
@@ -115,6 +118,9 @@ export class World {
                 if (child.isMesh) {
                     child.castShadow = true;
                     child.receiveShadow = true;
+                }
+                if (child.name === 'ring') {
+                    child.position.set(0, 3.05, 0.3);
                 }
             });
             this.scene.add(hoop2);
