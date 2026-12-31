@@ -6,7 +6,7 @@ const HOOP=V(0,3.05,-12),HOOP2=V(0,3.05,12), G=9.8, THREE_R=5.8;
 const STAGES=[['PG_3','المبتدئ',3.0,.30,.20],['SF_23','الصقر',3.5,.40,.35],['PF_34','الجدار',3.9,.48,.50],['C_55','العملاق',4.3,.57,.65],['SG_11','الملك',4.8,.68,.85]]; // model,name,speed,accuracy,steal
 
 const R=new THREE.WebGLRenderer({antialias:true});
-R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;document.body.prepend(R.domElement);
+R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;document.body.prepend(R.domElement);
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(0x7a3b7a,45,95);
 const cam=new THREE.PerspectiveCamera(60,1,.1,100);
 const resize=()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;
@@ -77,7 +77,7 @@ const hoopOf=p=>p===foe?HOOP2:HOOP, loader=new GLTFLoader();
 async function makePlayer(model,ring){
  const root=new THREE.Group(),p={root,pos:root.position,vy:0,busy:0,actions:{},cur:null,speed:4.6};
  const mark=add(new THREE.RingGeometry(.4,.52,32),ring,0,.02,0,root);mark.rotation.x=-Math.PI/2;scene.add(root);
- try{const g=await loader.loadAsync(`assets/models/players/${model}.glb`);g.scene.traverse(o=>{if(o.isMesh)o.castShadow=true;if(o.material.name==='jersey'){o.material=o.material.clone();o.material.color.set(ring===0xe8364f?0x1d5cff:0xd81f2a)}});root.add(g.scene);
+ try{const g=await loader.loadAsync(`assets/models/players/${model}.glb`);g.scene.traverse(o=>{if(o.isMesh)o.castShadow=true;if(o.material?.name==='jersey'){o.material=o.material.clone();o.material.color.set(ring===0xe8364f?0x1d5cff:0xd81f2a)}});root.add(g.scene);
   p.mixer=new THREE.AnimationMixer(g.scene);for(const c of g.animations)p.actions[c.name]=p.mixer.clipAction(c)}
  catch(e){add(new THREE.CapsuleGeometry(.3,1.2),ring,0,.9,0,root);console.error(e)}
  return p}
@@ -130,6 +130,8 @@ function ai(dt){
  else{const q=shot?hoopOf(shot.by):ball.position;tx=q.x;tz=q.z*(shot?.9:1)}
  const dx=tx-foe.pos.x,dz=tz-foe.pos.z,far=Math.hypot(dx,dz)>.2;move(foe,far?dx:0,far?dz:0,dt)}
 
+function collide(){const d=dist(me.pos,foe.pos);if(d>=.8||Math.abs(me.pos.y-foe.pos.y)>1)return;
+ const k=(.8-d)/2/(d||1),x=(me.pos.x-foe.pos.x||.01)*k,z=(me.pos.z-foe.pos.z)*k;me.pos.x+=x;me.pos.z+=z;foe.pos.x-=x;foe.pos.z-=z}
 function updateBall(dt){
  if(owner){const a=owner.root.rotation.y;dribble+=dt*9;
   const up=owner.charge>=0;
@@ -142,6 +144,7 @@ function updateBall(dt){
    else{tone(220,.25,'square',.15);vel.set((Math.random()-.5)*4,3,1.5+Math.random()*2)}}}
  else{loose-=dt;vel.y-=G*dt;ball.position.addScaledVector(vel,dt);
   if(ball.position.y<.17){ball.position.y=.17;if(vel.y<-1)tone(100,.1,'sine',.2,55);vel.y=-vel.y*.7;vel.x*=.85;vel.z*=.85}
+  if(Math.abs(ball.position.x)<.95&&Math.abs(Math.abs(ball.position.z)-12.45)<.2&&ball.position.y>2.9&&ball.position.y<4.1&&ball.position.z*vel.z>0){vel.z*=-.65;tone(180,.1,'square',.12)}
   if(Math.abs(ball.position.x)>7){ball.position.x=Math.sign(ball.position.x)*7;vel.x*=-.6}
   if(Math.abs(ball.position.z)>13){ball.position.z=Math.sign(ball.position.z)*13;vel.z*=-.6}
   if(loose<=0)for(const p of[me,foe])if(dist(p.pos,ball.position)<.7&&ball.position.y<p.pos.y+2.3){give(p);break}}
@@ -195,13 +198,14 @@ function room(id){peer?.destroy();peer=new Peer(id);peer.on('error',()=>$('code'
 $('host').onclick=()=>{audio();const n=1000+Math.random()*9000|0;room('street-hoops-'+n).on('connection',c=>link(c,'host'));$('code').textContent=`رقم غرفتك: ${n} — أرسله لصديقك وانتظر`};
 $('join').onclick=()=>{audio();const n=$('room').value.trim();if(!n)return;$('code').textContent='جارٍ الاتصال';const p=room();p.on('open',()=>link(p.connect('street-hoops-'+n),'guest'))};
 
-const timer=new THREE.Clock();
-R.setAnimationLoop(()=>{const dt=Math.min(.05,timer.getDelta());clock+=dt;cheer-=dt;
+const timer=new THREE.Clock(),look=V(0,1.4,2);let slow=0;
+function quality(raw){slow=running&&raw>1/32?slow+raw:Math.max(0,slow-raw);if(slow>3){slow=-1e9;R.setPixelRatio(1);sun.castShadow=false;resize()}}
+R.setAnimationLoop(()=>{const raw=timer.getDelta(),dt=Math.min(.05,raw);quality(raw);clock+=dt;cheer-=dt;
  if(guest()){if(snap&&me&&foe){follow(me,snap.me,dt);follow(foe,snap.foe,dt);ball.position.lerp(V(...snap.ball),Math.min(1,dt*18));
    if((sent+=dt)>.05){sent=0;const i=input();conn?.send({k:'m',x:-i.x,z:-i.z})}}}
  else if(running){
   if((time-=dt)<=0){time=0;if(!shot){if(s[0]!==s[1])finish();else if(msgT<=0)say('النقطة الذهبية')}}
-  if(running){const i=input();move(me,i.x,i.z,dt);if(online)move(foe,remote.x,remote.z,dt);else ai(dt);updateBall(dt);
+  if(running){const i=input();move(me,i.x,i.z,dt);if(online)move(foe,remote.x,remote.z,dt);else ai(dt);collide();updateBall(dt);
    for(const p of[me,foe])if(p.charge>=0)p.charge=(p.charge+dt*.9)%1;
    if((sent+=dt)>.05){sent=0;send()}}}
  const self=guest()?foe:me,has=guest()?mine:owner===me;
@@ -210,6 +214,6 @@ R.setAnimationLoop(()=>{const dt=Math.min(.05,timer.getDelta());clock+=dt;cheer-
  if(running){$('s1').textContent=s[0];$('s2').textContent=s[1];$('time').textContent=`${Math.floor(time/60)}:${String(Math.floor(time%60)).padStart(2,'0')}`}
  if((msgT-=dt)<=0)$('msg').textContent='';
  animCrowd(clock);
- view=guest()?-1:1;const px=self?self.pos.x*.6:0,pz=self?self.pos.z:6;cam.position.set(px,5.4,pz+view*8);cam.lookAt(px,1.4,pz-view*4);
+ view=guest()?-1:1;const px=self?self.pos.x*.6:0,pz=self?self.pos.z:6;const k=1-Math.exp(-dt*5);cam.position.lerp(V(px,5.4,pz+view*8),k);look.lerp(V(px,1.4,pz-view*4),k);cam.lookAt(look);
  hoops.forEach((g,i)=>{const near=(i?1:-1)===view&&cam.position.z*view>10;g.traverse(o=>{if(o.isMesh)o.material.opacity=near?.25:1})});
  R.render(scene,cam)});
