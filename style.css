@@ -15,3 +15,4 @@ canvas{display:block}
 #menu h1{font-size:52px;color:#ffb000}
 #go{border:0;border-radius:12px;padding:14px 48px;font:900 22px system-ui;background:#e8364f;color:#fff}
 #host,#join,#room{border:0;border-radius:10px;padding:11px;font:700 16px system-ui;margin:3px}#host,#join{background:#1d5cff;color:#fff}#room{width:110px;text-align:center;touch-action:auto;user-select:text;-webkit-user-select:text}
+#c,#d{position:fixed;border:0;border-radius:50%;width:72px;height:72px;font:900 18px system-ui;color:#fff}#c{right:118px;bottom:125px;background:#7b2ff7}#d{right:28px;bottom:182px;background:#ff5a1f}#star{border-radius:10px;padding:10px;font:700 18px system-ui}#menu{overflow:auto;gap:14px}

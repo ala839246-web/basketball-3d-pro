@@ -3,7 +3,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 const $=id=>document.getElementById(id), V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const HOOP=V(0,3.05,-12),HOOP2=V(0,3.05,12), G=9.8, THREE_R=5.8;
-const STAGES=[['PG_3','المبتدئ',3.0,.30,.20],['SF_23','الصقر',3.5,.40,.35],['PF_34','الجدار',3.9,.48,.50],['C_55','العملاق',4.3,.57,.65],['SG_11','الملك',4.8,.68,.85]]; // model,name,speed,accuracy,steal
+const STARS={rocket:{n:'الصاروخ',v:5.4,aim:0},sniper:{n:'القناص',v:4.6,aim:.12},wall:{n:'الجدار',v:4.3,aim:0},giant:{n:'العملاق',v:4.2,aim:0},king:{n:'الملك',v:5,aim:.07}};
+const STAGES=[['rocket','الصاروخ',3.2,.30,.20],['sniper','القناص',3.6,.44,.35],['wall','الجدار',3.9,.48,.50],['giant','العملاق',4.3,.57,.65],['king','الملك',4.8,.68,.85]];
 
 const R=new THREE.WebGLRenderer({antialias:true});
 R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.15;document.body.prepend(R.domElement);
@@ -77,7 +78,7 @@ const hoopOf=p=>p===foe?HOOP2:HOOP, loader=new GLTFLoader();
 async function makePlayer(model,ring){
  const root=new THREE.Group(),p={root,pos:root.position,vy:0,busy:0,actions:{},cur:null,speed:4.6};
  const mark=add(new THREE.RingGeometry(.4,.52,32),ring,0,.02,0,root);mark.rotation.x=-Math.PI/2;scene.add(root);
- try{const g=await loader.loadAsync(`assets/models/players/${model}.glb`);g.scene.traverse(o=>{if(o.isMesh)o.castShadow=true;if(o.material?.name==='jersey'){o.material=o.material.clone();o.material.color.set(ring===0xe8364f?0x1d5cff:0xd81f2a)}});root.add(g.scene);
+ try{const g=await loader.loadAsync(`assets/models/stars/${model}.glb`);g.scene.traverse(o=>{if(o.isMesh)o.castShadow=true;});root.add(g.scene);
   p.mixer=new THREE.AnimationMixer(g.scene);for(const c of g.animations)p.actions[c.name]=p.mixer.clipAction(c)}
  catch(e){add(new THREE.CapsuleGeometry(.3,1.2),ring,0,.9,0,root);console.error(e)}
  return p}
@@ -94,22 +95,29 @@ const say=t=>{$('msg').textContent=t;msgT=1.3;msgId++};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const other=p=>p===me?foe:me;
 function give(p){owner=p;shot=null;think=0;me.charge=foe.charge=-1}
-function reset(p){const e=p===me?1:-1;p.pos.set(0,0,e*8);other(p).pos.set(0,0,e*2);give(p)}
+function reset(p){me.stun=foe.stun=0;const e=p===me?1:-1;p.pos.set(0,0,e*8);other(p).pos.set(0,0,e*2);give(p)}
 
 function shoot(p,quality){
  const d=dist(p.pos,hoopOf(p)),def=other(p),press=dist(p.pos,def.pos)<1.4?(def.pos.y>.2?.45:.2):0;
  const dunk=d<1.6;
- let chance=dunk?.95:quality*(1.05-Math.max(0,d-2)*.07);chance-=press;
+ const fire=p.fire;p.fire=false;let chance=fire?1:(dunk?.95:quality*(1.05-Math.max(0,d-2)*.07)+(p.aim||0))-press;
  const made=Math.random()<chance,target=hoopOf(p).clone();
  if(!made){const a=Math.random()*7;target.x+=Math.cos(a)*.33;target.z+=Math.sin(a)*.33}
- shot={t:0,T:dunk?.4:.7+d*.07,from:ball.position.clone(),to:target,h:dunk?.5:1.2+d*.15,made,pts:d>THREE_R?3:2,by:p,dunk};
+ shot={t:0,T:dunk?.4:.7+d*.07,from:ball.position.clone(),to:target,h:dunk?.5:1.2+d*.15,made,fire,pts:(d>THREE_R?3:2)+(fire?1:0),by:p,dunk};
  owner=null;p.busy=.6;p.vy=dunk?5.5:3.5;play(p,'Shoot');tone(300,.15,'triangle',.15,600)}
 
 function jump(p){if(p.pos.y===0){p.vy=4.2;
  if(shot&&shot.by!==p&&shot.t<.25&&dist(p.pos,shot.by.pos)<1.3&&Math.random()<.5){vel.set((Math.random()-.5)*5,2,3);shot=null;loose=.3;say('صدّة!');tone(120,.2,'square')}}}
 function steal(p,odds){const o=other(p);p.busy=.3;if(owner===o&&dist(p.pos,o.pos)<1.2&&Math.random()<odds){give(p);say('خطف!');tone(500,.1,'square')}}
 
-function move(p,x,z,dt){
+function push(p){const o=other(p);if(!running||p.cd>0||p.stun>0)return;p.cd=3;p.busy=.3;
+ const d=dist(p.pos,o.pos);if(d>1.5)return;const x=(o.pos.x-p.pos.x)/(d||1),z=(o.pos.z-p.pos.z)/(d||1);o.stun=.6;o.kx=x;o.kz=z;tone(90,.2,'square',.3,40);
+ if(owner===o){owner=null;o.charge=-1;vel.set(x*3,2.5,z*3);loose=.35;p.energy=Math.min(100,(p.energy||0)+20);say('دفعة قوية!')}}
+function ignite(p){if(running&&p.energy>=100&&!p.fire){p.fire=true;p.energy=0;say('كرة نارية!');roar()}}
+const sparks=Array.from({length:24},()=>{const m=new THREE.Mesh(new THREE.SphereGeometry(.14,8,6),new THREE.MeshBasicMaterial({color:0xff7a00,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));m.visible=false;scene.add(m);return m});let spark=0;
+function flames(on,dt){if(on){const m=sparks[spark=(spark+1)%24];m.visible=true;m.position.copy(ball.position);m.life=1;m.material.color.setHSL(Math.random()*.12,1,.5)}
+ for(const m of sparks)if(m.visible){m.life-=dt*3;m.position.y+=dt*.6;m.scale.setScalar(Math.max(.01,m.life)*1.4);m.material.opacity=m.life;m.visible=m.life>0}}
+function move(p,x,z,dt){p.cd-=dt;p.energy=Math.min(100,(p.energy||0)+dt*4);if((p.stun-=dt)>0){x=p.kx;z=p.kz}
  const l=Math.hypot(x,z),moving=l>.15;
  if(moving){const k=p.speed*Math.min(1,l)/l*dt;p.pos.x=THREE.MathUtils.clamp(p.pos.x+x*k,-7,7);p.pos.z=THREE.MathUtils.clamp(p.pos.z+z*k,-13,13);p.root.rotation.y=Math.atan2(x,z)}
  p.vy-=G*1.4*dt;p.pos.y=Math.max(0,p.pos.y+p.vy*dt);if(!p.pos.y)p.vy=0;
@@ -117,7 +125,7 @@ function move(p,x,z,dt){
  p.mixer?.update(dt);legs(p,dt)}
 
 function ai(dt){
- const [, ,,acc,st]=STAGES[stage];think+=dt;let tx,tz;
+ const [, ,,acc,st]=STAGES[stage];think+=dt;let tx,tz;ignite(foe);
  if(owner===foe){
   const side=Math.sin(Math.floor(clock/1.6)*2.7)*3.5,drive=think>1.2;
   tx=drive?side*.4:side;tz=drive?10.3:6;
@@ -125,7 +133,7 @@ function ai(dt){
   if(d<1.7||think>1&&d<6.5&&Math.random()<dt*(open?1.8:.35)||think>7&&d<8)shoot(foe,acc+.15)}
  else if(owner===me){ // stay between the player and the hoop
   const gap=1.1-st*.3,v=HOOP.clone().sub(me.pos).setY(0).normalize();tx=me.pos.x+v.x*gap;tz=me.pos.z+v.z*gap;
-  if(Math.random()<dt*st*.8)steal(foe,.12+st*.15);
+  if(Math.random()<dt*st*.8)steal(foe,.12+st*.15);if(dist(foe.pos,me.pos)<1.3&&Math.random()<dt*st*.5)push(foe);
   if(me.charge>.3&&dist(foe.pos,me.pos)<1.4&&Math.random()<dt*st*5)jump(foe)}
  else{const q=shot?hoopOf(shot.by):ball.position;tx=q.x;tz=q.z*(shot?.9:1)}
  const dx=tx-foe.pos.x,dz=tz-foe.pos.z,far=Math.hypot(dx,dz)>.2;move(foe,far?dx:0,far?dz:0,dt)}
@@ -139,7 +147,7 @@ function updateBall(dt){
   if(!up&&Math.sin(dribble)*Math.sin(dribble-dt*9)<0)tone(110,.08,'sine',.25,60)}
  else if(shot){shot.t+=dt/shot.T;const k=Math.min(1,shot.t);ball.position.lerpVectors(shot.from,shot.to,k);ball.position.y+=Math.sin(Math.PI*k)*shot.h;
   if(k===1){const o=shot;shot=null;loose=.25;
-   if(o.made){s[o.by===me?0:1]+=o.pts;cheer=1.5;roar();say(o.dunk?'دانك!':o.pts===3?'ثلاثية!':'سلة!');vel.set(0,-2,.5);
+   if(o.made){s[o.by===me?0:1]+=o.pts;cheer=1.5;roar();o.by.energy=Math.min(100,o.by.energy+(o.fire?0:35));say(o.dunk?'دانك!':o.pts===3?'ثلاثية!':'سلة!');vel.set(0,-2,.5);
     setTimeout(()=>{if(running)reset(other(o.by))},900);loose=2}
    else{tone(220,.25,'square',.15);vel.set((Math.random()-.5)*4,3,1.5+Math.random()*2)}}}
  else{loose-=dt;vel.y-=G*dt;ball.position.addScaledVector(vel,dt);
@@ -158,10 +166,10 @@ pad.onpointerup=pad.onpointercancel=()=>{stick.x=stick.y=0;knob.style.transform=
 function press(p){if(!running)return;if(owner===p)p.charge=0;else steal(p,.35)}
 function release(p){const c=p?.charge;if(!(c>=0)||owner!==p)return;const q=c>.68&&c<.84?.95:Math.max(.1,.65-Math.abs(c-.76));if(q>.9)say('توقيت مثالي');p.charge=-1;shoot(p,q)}
 const guest=()=>online==='guest';
-function act(k){if(guest())return conn?.send({k});if(!me)return;if(k==='p')press(me);if(k==='r')release(me);if(k==='j'&&running)jump(me)}
+function act(k){if(guest())return conn?.send({k});if(!me)return;if(k==='p')press(me);if(k==='r')release(me);if(k==='j'&&running)jump(me);if(k==='u')push(me);if(k==='f')ignite(me)}
 $('a').onpointerdown=e=>{$('a').setPointerCapture(e.pointerId);act('p')};$('a').onpointerup=$('a').onpointercancel=()=>act('r');
-$('b').onpointerdown=()=>act('j');
-onkeydown=e=>{if(e.repeat||e.target.tagName==='INPUT')return;keys[e.code]=1;if(e.code==='Space')act('p');if(e.code==='KeyK')act('j')};
+$('b').onpointerdown=()=>act('j');$('c').onpointerdown=()=>act('u');$('d').onpointerdown=()=>act('f');
+onkeydown=e=>{if(e.repeat||e.target.tagName==='INPUT')return;keys[e.code]=1;if(e.code==='Space')act('p');if(e.code==='KeyK')act('j');if(e.code==='KeyL')act('u');if(e.code==='KeyF')act('f')};
 onkeyup=e=>{keys[e.code]=0;if(e.code==='Space')act('r')};
 const input=()=>({x:stick.x+(keys.KeyD||0)-(keys.KeyA||0),z:stick.y+(keys.KeyS||0)-(keys.KeyW||0)});
 let remote={x:0,z:0};
@@ -170,30 +178,31 @@ function menu(title,text,button){running=false;$('menu').style.display='';$('men
 function result(a,b){const champ=!online&&a>b&&stage===4;menu(champ?'أنت الملك!':a>b?'فزت!':'خسرت',`النتيجة ${a} مقابل ${b}`,online?'مباراة جديدة':champ?'العب من جديد':a>b?'المنافس التالي':'أعد المحاولة')}
 function finish(){tone(880,1,'sawtooth',.2);result(s[0],s[1]);send();if(!online&&s[0]>s[1])stage=(stage+1)%5}
 
-async function load(model,name,speed,label){$('go').disabled=true;$('go').textContent='جارٍ التحميل';
+async function load(model,name,speed,label,a=$('star').value){$('go').disabled=true;$('go').textContent='جارٍ التحميل';
  for(const p of[me,foe])p&&scene.remove(p.root);
- [me,foe]=await Promise.all([makePlayer(stage===4&&!online?'PG_3':'SG_11',0x35e06b),makePlayer(model,0xe8364f)]);
- foe.speed=speed;s=[0,0];time=90;$('foe').textContent=name;$('stage').textContent=label;reset(me);running=true;$('menu').style.display='none';say(name)}
-const startOnline=()=>load('C_55','صديقك',4.6,'لعب مع صديق');
+ [me,foe]=await Promise.all([makePlayer(a,0x35e06b),makePlayer(model,0xe8364f)]);
+ foe.speed=speed;me.speed=STARS[a].v;me.aim=STARS[a].aim;me.energy=foe.energy=0;s=[0,0];time=90;$('foe').textContent=name;$('stage').textContent=label;reset(me);running=true;$('menu').style.display='none';say(name)}
+let pals=['king','giant'];
+async function startOnline(){const[a,b]=pals;conn.send({k:'new',a,b});await load(b,'صديقك',STARS[b].v,'لعب مع صديق',a);foe.aim=STARS[b].aim}
 function audio(){ac??=new AudioContext();ac.resume()}
-$('go').onclick=()=>{audio();if(guest())return;if(online==='host'){conn.send({k:'new'});return startOnline()}
+$('go').onclick=()=>{audio();if(guest())return;if(online==='host')return startOnline();
  const [model,name,speed]=STAGES[stage];load(model,name,speed,`المرحلة ${stage+1} من 5`)};
 
 // online: the host runs the match, the guest sends buttons and draws snapshots
 const pack=p=>[p.pos.x,p.pos.y,p.pos.z,p.root.rotation.y,p.cur,p.charge];
-function send(){if(online==='host'&&conn?.open&&me)conn.send({k:'s',me:pack(me),foe:pack(foe),ball:ball.position.toArray(),s,time,running,msg:$('msg').textContent,msgId,cheer,has:owner===foe})}
-let snap=null,seen=0,mine=false;
+function send(){if(online==='host'&&conn?.open&&me)conn.send({k:'s',me:pack(me),foe:pack(foe),ball:ball.position.toArray(),s,time,running,msg:$('msg').textContent,msgId,cheer,has:owner===foe,en:foe.energy,fire:!!(shot?.fire||owner?.fire)})}
+let hot=false,snap=null,seen=0,mine=false;
 function apply(d){
  if(d.running){running=true;$('menu').style.display='none'}
  if(d.msgId!==seen){seen=d.msgId;$('msg').textContent=d.msg;msgT=1.3;if(d.cheer>1){cheer=d.cheer;roar()}else tone(400,.1)}
  if(!d.running&&running)result(d.s[1],d.s[0]),$('go').disabled=true,$('go').textContent='بانتظار صديقك';
- snap=d;s=[d.s[1],d.s[0]];time=d.time;mine=d.has}
+ snap=d;s=[d.s[1],d.s[0]];time=d.time;mine=d.has;hot=d.fire;foe.energy=d.en}
 function follow(p,a,dt){const k=Math.min(1,dt*15);p.pos.x+=(a[0]-p.pos.x)*k;p.pos.y=a[1];p.pos.z+=(a[2]-p.pos.z)*k;p.root.rotation.y=a[3];p.charge=a[5];if(a[4])play(p,a[4]);p.mixer?.update(dt);legs(p,dt)}
 function drop(){if(!online)return;online=conn=null;peer?.destroy();menu('انقطع الاتصال','يمكنك اللعب وحدك أو إنشاء غرفة جديدة.','ابدأ اللعب')}
 function link(c,role){conn=c;online=role;c.on('close',drop);c.on('error',drop);
- c.on('open',async()=>{if(role==='host'){await startOnline();c.send({k:'new'})}});
- c.on('data',async d=>{if(role==='guest'){if(d.k==='new'){running=false;snap=null;await load('C_55','صديقك',4.6,'لعب مع صديق');running=false}else if(me&&foe)apply(d)}
-  else if(d.k==='m')remote=d;else if(foe){if(d.k==='p')press(foe);if(d.k==='r')release(foe);if(d.k==='j'&&running)jump(foe)}})}
+ c.on('open',()=>{if(role==='guest')c.send({k:'who',m:$('star').value})});
+ c.on('data',async d=>{if(role==='guest'){if(d.k==='new'){running=false;snap=null;await load(d.b,'صديقك',4.6,'لعب مع صديق',d.a);running=false}else if(me&&foe)apply(d)}
+  else if(d.k==='who'){if(STARS[d.m]){pals=[$('star').value,d.m];startOnline()}}else if(d.k==='m')remote=d;else if(foe){if(d.k==='p')press(foe);if(d.k==='r')release(foe);if(d.k==='j'&&running)jump(foe);if(d.k==='u')push(foe);if(d.k==='f')ignite(foe)}})}
 function room(id){peer?.destroy();peer=new Peer(id);peer.on('error',()=>$('code').textContent='تعذر الاتصال، تحقق من الرقم وحاول مجدداً');return peer}
 $('host').onclick=()=>{audio();const n=1000+Math.random()*9000|0;room('street-hoops-'+n).on('connection',c=>link(c,'host'));$('code').textContent=`رقم غرفتك: ${n} — أرسله لصديقك وانتظر`};
 $('join').onclick=()=>{audio();const n=$('room').value.trim();if(!n)return;$('code').textContent='جارٍ الاتصال';const p=room();p.on('open',()=>link(p.connect('street-hoops-'+n),'guest'))};
@@ -209,7 +218,7 @@ R.setAnimationLoop(()=>{const raw=timer.getDelta(),dt=Math.min(.05,raw);quality(
    for(const p of[me,foe])if(p.charge>=0)p.charge=(p.charge+dt*.9)%1;
    if((sent+=dt)>.05){sent=0;send()}}}
  const self=guest()?foe:me,has=guest()?mine:owner===me;
- $('a').textContent=has?'سدّد':'اخطف';$('meter').style.display=self?.charge>=0?'block':'none';
+ $('a').textContent=has?'سدّد':'اخطف';flames(running&&(guest()?hot:!!(shot?.fire||owner?.fire)),dt);$('d').style.opacity=self?.energy>=100?1:.4;$('d').textContent=self?.energy>=100?'🔥':Math.floor(self?.energy||0)+'%';$('meter').style.display=self?.charge>=0?'block':'none';
  if(self?.charge>=0)$('meter').firstElementChild.style.left=self.charge*100+'%';
  if(running){$('s1').textContent=s[0];$('s2').textContent=s[1];$('time').textContent=`${Math.floor(time/60)}:${String(Math.floor(time%60)).padStart(2,'0')}`}
  if((msgT-=dt)<=0)$('msg').textContent='';
