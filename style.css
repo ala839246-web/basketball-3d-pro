@@ -14,3 +14,4 @@ canvas{display:block}
 #menu{position:fixed;inset:0;background:#120b30e8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center;padding:24px;line-height:1.9}
 #menu h1{font-size:52px;color:#ffb000}
 #go{border:0;border-radius:12px;padding:14px 48px;font:900 22px system-ui;background:#e8364f;color:#fff}
+#host,#join,#room{border:0;border-radius:10px;padding:11px;font:700 16px system-ui;margin:3px}#host,#join{background:#1d5cff;color:#fff}#room{width:110px;text-align:center;touch-action:auto;user-select:text;-webkit-user-select:text}
