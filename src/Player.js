@@ -88,8 +88,10 @@ export class Player {
         }
 
         // Movement
-        this.body.velocity.x = input.x * this.moveSpeed;
-        this.body.velocity.z = input.z * this.moveSpeed;
+        const targetVelX = input.x * this.moveSpeed;
+        const targetVelZ = input.z * this.moveSpeed;
+        this.body.velocity.x = THREE.MathUtils.lerp(this.body.velocity.x, targetVelX, 0.2);
+        this.body.velocity.z = THREE.MathUtils.lerp(this.body.velocity.z, targetVelZ, 0.2);
 
         if (input.jump && this.canJump) {
             this.body.velocity.y = this.jumpForce;

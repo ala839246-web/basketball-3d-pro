@@ -26,6 +26,7 @@ class Game {
         this.isGameOver = false;
         this.isMultiplayer = false;
 
+        this.keys = {};
         this.input = { x: 0, z: 0, jump: false, shoot: false };
         this.shootCharge = 0;
         this.isCharging = false;
@@ -64,7 +65,7 @@ class Game {
 
         const joystickZone = document.getElementById('joystick-zone');
         const joystickThumb = document.getElementById('joystick-thumb');
-        let stickActive = false;
+        this.stickActive = false;
 
         const handleTouch = (e) => {
             const touch = e.touches[0];
@@ -89,19 +90,19 @@ class Game {
         };
 
         joystickZone.addEventListener('touchstart', (e) => {
-            stickActive = true;
+            this.stickActive = true;
             handleTouch(e);
         });
 
         joystickZone.addEventListener('touchmove', (e) => {
-            if (stickActive) {
+            if (this.stickActive) {
                 e.preventDefault();
                 handleTouch(e);
             }
         });
 
         joystickZone.addEventListener('touchend', () => {
-            stickActive = false;
+            this.stickActive = false;
             this.input.x = 0;
             this.input.z = 0;
             joystickThumb.style.transform = `translate(-50%, -50%)`;
@@ -158,32 +159,46 @@ class Game {
         document.getElementById('btn-main-menu').addEventListener('click', () => location.reload());
 
         // Keyboard Input
-        window.addEventListener('keydown', (e) => this.handleKey(e.code, true));
-        window.addEventListener('keyup', (e) => this.handleKey(e.code, false));
+        window.addEventListener('keydown', (e) => {
+            this.keys[e.code] = true;
+            if (e.code === 'Space') this.input.jump = true;
+            if (e.code === 'KeyF') {
+                if (!this.isCharging) {
+                    this.isCharging = true;
+                    document.getElementById('shoot-meter-container').style.display = 'block';
+                }
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            this.keys[e.code] = false;
+            if (e.code === 'Space') this.input.jump = false;
+            if (e.code === 'KeyF') {
+                if (this.isCharging) {
+                    this.shoot();
+                    this.isCharging = false;
+                    document.getElementById('shoot-meter-container').style.display = 'none';
+                    this.shootCharge = 0;
+                }
+            }
+        });
     }
 
-    handleKey(code, isDown) {
-        switch(code) {
-            case 'KeyW': case 'ArrowUp': this.input.z = isDown ? -1 : 0; break;
-            case 'KeyS': case 'ArrowDown': this.input.z = isDown ? 1 : 0; break;
-            case 'KeyA': case 'ArrowLeft': this.input.x = isDown ? -1 : 0; break;
-            case 'KeyD': case 'ArrowRight': this.input.x = isDown ? 1 : 0; break;
-            case 'Space': this.input.jump = isDown; break;
-            case 'KeyF':
-                if (isDown) {
-                    if (!this.isCharging) {
-                        this.isCharging = true;
-                        document.getElementById('shoot-meter-container').style.display = 'block';
-                    }
-                } else {
-                    if (this.isCharging) {
-                        this.shoot();
-                        this.isCharging = false;
-                        document.getElementById('shoot-meter-container').style.display = 'none';
-                        this.shootCharge = 0;
-                    }
-                }
-                break;
+    updateInput() {
+        // Keyboard movement
+        let kx = 0;
+        let kz = 0;
+        if (this.keys['KeyW'] || this.keys['ArrowUp']) kz -= 1;
+        if (this.keys['KeyS'] || this.keys['ArrowDown']) kz += 1;
+        if (this.keys['KeyA'] || this.keys['ArrowLeft']) kx -= 1;
+        if (this.keys['KeyD'] || this.keys['ArrowRight']) kx += 1;
+
+        if (kx !== 0 || kz !== 0) {
+            const mag = Math.sqrt(kx * kx + kz * kz);
+            this.input.x = kx / mag;
+            this.input.z = kz / mag;
+        } else if (!this.stickActive) {
+            this.input.x = 0;
+            this.input.z = 0;
         }
     }
 
@@ -295,8 +310,9 @@ class Game {
 
     animate() {
         requestAnimationFrame(() => this.animate());
-        const dt = this.clock.getDelta();
+        const dt = Math.min(this.clock.getDelta(), 0.1);
 
+        this.updateInput();
         this.physics.update(dt);
         this.world.update(dt);
         this.player.update(dt, this.input);
