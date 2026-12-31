@@ -1,4 +1,6 @@
 name: Build APK
+permissions:
+  contents: write
 on:
   workflow_dispatch:
   push:
@@ -31,3 +33,6 @@ jobs:
         with:
           name: StreetKing-apk
           path: StreetKing.apk
+      - run: gh release create "build-${{ github.run_number }}" StreetKing.apk --title "Street King" --notes "APK"
+        env:
+          GH_TOKEN: ${{ github.token }}
