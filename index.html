@@ -1,84 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ar" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Basketball 3D Pro</title>
-    <link rel="stylesheet" href="style.css">
-    <!-- Libraries -->
-    <script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
-    <script type="importmap">
-    {
-        "imports": {
-            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-            "cannon-es": "https://cdn.jsdelivr.net/npm/cannon-es@0.20.0/dist/cannon-es.js",
-            "peerjs": "https://cdn.jsdelivr.net/npm/peerjs@1.5.2/+esm"
-        }
-    }
-    </script>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Basketball 3D Pro</title><link rel="stylesheet" href="style.css?v=3">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head>
 <body>
-    <div id="game-container"></div>
-
-    <!-- UI Overlays -->
-    <div id="menu-overlay" class="overlay">
-        <h1>BASKETBALL 3D PRO</h1>
-        <div class="menu-buttons">
-            <button id="btn-offline">Offline Campaign</button>
-            <button id="btn-online">Online 1v1</button>
-        </div>
-    </div>
-
-    <div id="multiplayer-overlay" class="overlay hidden">
-        <h2>Online Multiplayer</h2>
-        <div class="room-controls">
-            <div class="room-section">
-                <button id="btn-host">Host Game</button>
-                <p id="host-id" class="code-display"></p>
-            </div>
-            <div class="divider">OR</div>
-            <div class="room-section">
-                <input type="text" id="join-id-input" placeholder="Enter Room Code">
-                <button id="btn-join">Join Game</button>
-            </div>
-        </div>
-        <button class="btn-back">Back</button>
-    </div>
-
-    <div id="hud" class="hidden">
-        <div class="score-board">
-            <div class="team score-p1">
-                <span class="label">YOU</span>
-                <span id="score-p1">0</span>
-            </div>
-            <div class="timer" id="game-timer">02:00</div>
-            <div class="team score-p2">
-                <span class="label" id="p2-label">AI</span>
-                <span id="score-p2">0</span>
-            </div>
-        </div>
-        <div id="shoot-meter-container">
-            <div id="shoot-meter"></div>
-        </div>
-    </div>
-
-    <div id="mobile-controls" class="hidden">
-        <div id="joystick-zone">
-            <div id="joystick-thumb"></div>
-        </div>
-        <div class="action-buttons">
-            <button id="btn-shoot">SHOOT</button>
-            <button id="btn-jump">JUMP</button>
-        </div>
-    </div>
-
-    <div id="game-over-overlay" class="overlay hidden">
-        <h1 id="game-result-text">YOU WIN!</h1>
-        <button id="btn-restart">Play Again</button>
-        <button id="btn-main-menu">Main Menu</button>
-    </div>
-
-    <script type="module" src="src/main.js"></script>
-</body>
-</html>
+<div id="hud"><div><b id="s1">0</b><small>أنت</small></div><div><span id="time">1:30</span><small id="stage"></small></div><div><b id="s2">0</b><small id="foe"></small></div></div>
+<div id="msg"></div>
+<div id="meter"><i></i><u></u></div>
+<div id="stick"><i></i></div>
+<button id="a">سدّد</button><button id="b">اقفز</button>
+<div id="menu"><h1>ملك الشارع</h1><p id="info">خمسة منافسين. اهزمهم واحداً تلو الآخر.<br>اضغط «سدّد» مطوّلاً واتركه في المنطقة الخضراء.<br>في الدفاع: الزر نفسه لخطف الكرة.</p><button id="go">ابدأ اللعب</button></div>
+<script type="module" src="src/main.js?v=3"></script>
+</body></html>
