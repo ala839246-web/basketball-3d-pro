@@ -191,7 +191,7 @@ class Game {
         document.getElementById('menu-overlay').classList.add('hidden');
         document.getElementById('hud').classList.remove('hidden');
         
-        this.opponent = new Player(this.scene, this.physics, 0xef4444, true);
+        this.opponent = new Player(this.scene, this.physics, 'assets/models/players/C_55.glb', true);
         this.ai = new AI(this.opponent, this.world);
         this.ai.setDifficulty(1);
     }
@@ -203,7 +203,7 @@ class Game {
                 document.getElementById('multiplayer-overlay').classList.add('hidden');
                 document.getElementById('hud').classList.remove('hidden');
                 document.getElementById('p2-label').innerText = 'OPPONENT';
-                this.opponent = new Player(this.scene, this.physics, 0xef4444);
+                this.opponent = new Player(this.scene, this.physics, 'assets/models/players/C_55.glb');
             },
             (data) => { // Data received
                 if (data.type === 'sync') {
