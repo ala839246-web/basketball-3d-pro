@@ -16,7 +16,7 @@ class Game {
         this.world = new World(this.scene, this.physics);
         this.audio = new AudioManager();
         
-        this.player = new Player(this.scene, this.physics);
+        this.player = new Player(this.scene, this.physics, 'assets/models/players/SG_11.glb');
         this.opponent = null; // AI or Second Player
         this.ai = null;
         this.multiplayer = null;
@@ -230,15 +230,13 @@ class Game {
     }
 
     shoot() {
-        const ball = this.world.ballBody;
-        const playerPos = this.player.body.position;
-        const hoopPos = new THREE.Vector3(0, 3.05, 12);
-        
-        // Only shoot if close to ball
-        const distToBall = new THREE.Vector3(ball.position.x - playerPos.x, ball.position.y - playerPos.y, ball.position.z - playerPos.z).length();
-        if (distToBall < 1.5) {
+        if (this.world.possessor === this.player) {
+            this.world.setPossessor(null);
+            const ball = this.world.ballBody;
+            const hoopPos = new THREE.Vector3(0, 3.05, 12); // P1 shoots at AI hoop
+            
             const dir = new THREE.Vector3().subVectors(hoopPos, ball.position).normalize();
-            const power = 5 + this.shootCharge * 10;
+            const power = 7 + this.shootCharge * 15;
             ball.velocity.set(dir.x * power, dir.y * power + 5, dir.z * power);
             this.audio.play('bounce');
         }
@@ -259,41 +257,56 @@ class Game {
             document.getElementById('shoot-meter').style.width = (this.shootCharge * 100) + '%';
         }
 
-        // Ball Scoring Check
+        // Ball Possession Logic
         const ball = this.world.ballBody;
-        // P1 scores on AI hoop (near z = 12)
-        if (ball.position.y > 2.9 && ball.position.y < 3.2 && Math.abs(ball.position.x) < 0.5 && Math.abs(ball.position.z - 11.7) < 0.5) {
-            if (ball.velocity.y < 0) {
-                this.score.p1++;
-                document.getElementById('score-p1').innerText = this.score.p1;
-                this.audio.play('score');
-                this.world.emitScoreParticles(new THREE.Vector3(0, 3.05, 11.7));
-                ball.position.set(0, 5, 0);
-                ball.velocity.set(0, 0, 0);
+        if (!this.world.possessor) {
+            const p1Pos = this.player.body.position;
+            const distP1 = new THREE.Vector3(ball.position.x - p1Pos.x, ball.position.y - p1Pos.y, ball.position.z - p1Pos.z).length();
+            if (distP1 < 1.2) {
+                this.world.setPossessor(this.player);
+            } else if (this.opponent) {
+                const p2Pos = this.opponent.body.position;
+                const distP2 = new THREE.Vector3(ball.position.x - p2Pos.x, ball.position.y - p2Pos.y, ball.position.z - p2Pos.z).length();
+                if (distP2 < 1.2) {
+                    this.world.setPossessor(this.opponent);
+                }
             }
         }
-        // P2/AI scores on Player hoop (near z = -12)
-        if (ball.position.y > 2.9 && ball.position.y < 3.2 && Math.abs(ball.position.x) < 0.5 && Math.abs(ball.position.z + 11.7) < 0.5) {
-            if (ball.velocity.y < 0) {
-                this.score.p2++;
-                document.getElementById('score-p2').innerText = this.score.p2;
-                this.audio.play('score');
-                this.world.emitScoreParticles(new THREE.Vector3(0, 3.05, -11.7));
-                ball.position.set(0, 5, 0);
-                ball.velocity.set(0, 0, 0);
-            }
-        }
-
-        // Sync with multiplayer
-        if (this.isMultiplayer && this.multiplayer.conn) {
-            this.multiplayer.send({
-                type: 'sync',
-                pos: this.player.body.position,
-                input: this.input
-            });
-        }
+// Ball Scoring Check
+// P1 scores on AI hoop (near z = 12)
+if (ball.position.y > 2.9 && ball.position.y < 3.2 && Math.abs(ball.position.x) < 0.5 && Math.abs(ball.position.z - 11.7) < 0.5) {
+    if (ball.velocity.y < 0) {
+        this.score.p1++;
+        document.getElementById('score-p1').innerText = this.score.p1;
+        this.audio.play('score');
+        this.world.emitScoreParticles(new THREE.Vector3(0, 3.05, 11.7));
+        ball.position.set(0, 5, 0);
+        ball.velocity.set(0, 0, 0);
+        this.world.setPossessor(null);
     }
+}
+// P2/AI scores on Player hoop (near z = -12)
+if (ball.position.y > 2.9 && ball.position.y < 3.2 && Math.abs(ball.position.x) < 0.5 && Math.abs(ball.position.z + 11.7) < 0.5) {
+    if (ball.velocity.y < 0) {
+        this.score.p2++;
+        document.getElementById('score-p2').innerText = this.score.p2;
+        this.audio.play('score');
+        this.world.emitScoreParticles(new THREE.Vector3(0, 3.05, -11.7));
+        ball.position.set(0, 5, 0);
+        ball.velocity.set(0, 0, 0);
+        this.world.setPossessor(null);
+    }
+}
 
+// Sync with multiplayer
+if (this.isMultiplayer && this.multiplayer.conn) {
+    this.multiplayer.send({
+        type: 'sync',
+        pos: this.player.body.position,
+        input: this.input
+    });
+}
+}
     formatTime(seconds) {
         const m = Math.floor(seconds / 60);
         const s = Math.floor(seconds % 60);

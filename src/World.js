@@ -12,6 +12,12 @@ export class World {
         this.initHoops();
         this.initBall();
         this.initParticles();
+        this.possessor = null;
+        this.dribbleTime = 0;
+    }
+
+    setPossessor(player) {
+        this.possessor = player;
     }
 
     initParticles() {
@@ -125,9 +131,9 @@ export class World {
         this.scene.add(this.ballMesh);
 
         const loader = new GLTFLoader();
-        loader.load('assets/models/ball.glb', (gltf) => {
+        loader.load('assets/models/players/ball.glb', (gltf) => {
             const ballModel = gltf.scene;
-            ballModel.scale.set(0.12, 0.12, 0.12);
+            ballModel.scale.set(1.2, 1.2, 1.2);
             ballModel.traverse(child => {
                 if (child.isMesh) {
                     child.castShadow = true;
@@ -151,8 +157,28 @@ export class World {
     }
 
     update(dt = 0.016) {
-        // Sync ball
-        if (this.ballMesh && this.ballBody) {
+        if (this.possessor) {
+            // Ball follows possessor hand
+            this.dribbleTime += dt * 10;
+            const bounce = Math.abs(Math.sin(this.dribbleTime)) * 0.6;
+            
+            // Calculate hand position (approximate)
+            const playerPos = this.possessor.group.position;
+            const playerRot = this.possessor.group.rotation.y;
+            
+            // Position ball to the side and front of player
+            const handOffset = new THREE.Vector3(0.5, 0.8 + bounce, 0.5);
+            handOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), playerRot);
+            
+            const targetPos = playerPos.clone().add(handOffset);
+            this.ballMesh.position.copy(targetPos);
+            
+            // Sync physics body to mesh so it's ready when released
+            this.ballBody.position.set(targetPos.x, targetPos.y, targetPos.z);
+            this.ballBody.velocity.set(0, 0, 0);
+            this.ballBody.angularVelocity.set(0, 0, 0);
+        } else if (this.ballMesh && this.ballBody) {
+            // Sync ball mesh to physics
             this.ballMesh.position.copy(this.ballBody.position);
             this.ballMesh.quaternion.copy(this.ballBody.quaternion);
         }
